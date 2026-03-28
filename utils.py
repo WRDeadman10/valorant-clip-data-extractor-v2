@@ -1,47 +1,46 @@
-from pathlib import Path
-import subprocess
-from datetime import timedelta
+import os
+import re
 
-# Assuming config.py is in the same directory and contains SUPPORTED_VIDEO_EXTENSIONS
-from config import SUPPORTED_VIDEO_EXTENSIONS
+def normalize_ocr_text(text: str) -> str:
+    """Normalize OCR text by lowercasing, trimming, collapsing whitespace, and removing obvious non-alphanumeric noise while preserving spaces."""
+    text = text.lower().strip()
+    text = re.sub(r'\s+', ' ', text)
+    text = re.sub(r'[^a-z0-9\s]', '', text)
+    return text
 
-def ensure_directory_exists(directory: str) -> None:
-    """Ensure the specified directory exists."""
-    Path(directory).mkdir(parents=True, exist_ok=True)
+def filter_noisy_ocr_strings(ocr_string: str, min_length: int = 3, max_length: int = 50) -> str:
+    """Filter out noisy OCR strings based on length and return an empty string or normalized string consistently."""
+    if min_length <= len(ocr_string) <= max_length:
+        return normalize_ocr_text(ocr_string)
+    return ""
 
-def normalize_text(text: str) -> str:
-    """Normalize text by converting it to lowercase and splitting into words."""
-    return ' '.join(text.lower().split())
+def clamp_numeric_value(value: float, lower_bound: float, upper_bound: float) -> float:
+    """Clamp a numeric value between a lower and upper bound."""
+    return max(lower_bound, min(value, upper_bound))
 
-def format_timestamp(seconds: int) -> str:
-    """Format the given number of seconds as a timestamp string."""
-    return str(timedelta(seconds=seconds)).replace('.', '')
+def format_timestamp_for_filename(timestamp: int) -> str:
+    """Format a timestamp in seconds for use in filenames."""
+    hours = timestamp // 3600
+    minutes = (timestamp % 3600) // 60
+    seconds = timestamp % 60
+    return f"{hours:02d}h_{minutes:02d}m_{seconds:02d}s"
 
-def generate_clip_safe_output_stem(video_path: str, event_timestamp: float) -> str:
-    """Generate a safe output stem for video clips based on the video name and timestamp."""
-    video_name = Path(video_path).stem
-    timestamp_str = format_timestamp(int(event_timestamp))
-    return f"{video_name}_{timestamp_str}"
+def ensure_directory_exists(directory_path: str) -> None:
+    """Ensure that the specified directory exists."""
+    if not os.path.exists(directory_path):
+        os.makedirs(directory_path)
 
-def get_first_supported_video(input_directory: str) -> str:
-    """Get the first supported video file in the specified directory."""
-    input_dir = Path(input_directory)
-    for file in input_dir.iterdir():
-        if file.is_file() and file.suffix.lower() in SUPPORTED_VIDEO_EXTENSIONS:
-            return str(file)
-    raise FileNotFoundError(f"No supported video files found in {input_directory}")
-
-def is_command_available(command: str) -> bool:
-    """Check if the specified command is available on the system."""
-    try:
-        subprocess.run([command, '--version'], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        return True
-    except (subprocess.CalledProcessError, FileNotFoundError):
+def is_significant_text_change(old_text: str, new_text: str, threshold: float = 0.5) -> bool:
+    """Determine if the change in OCR text is significant enough to count as a possible event."""
+    old_text = normalize_ocr_text(old_text)
+    new_text = normalize_ocr_text(new_text)
+    
+    # Check for empty or whitespace-only inputs
+    if not old_text.strip() and not new_text.strip():
         return False
-
-def validate_dependencies() -> None:
-    """Validate required dependencies (FFmpeg and Tesseract)."""
-    if not is_command_available('ffmpeg'):
-        raise RuntimeError("FFmpeg is missing. Please install FFmpeg.")
-    if not is_command_available('tesseract'):
-        raise RuntimeError("Tesseract is missing. Please install Tesseract.")
+    
+    if not old_text.strip() or not new_text.strip():
+        return True
+    
+    similarity = len(set(old_text) & set(new_text)) / len(set(old_text + new_text))
+    return similarity < threshold
