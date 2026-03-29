@@ -1,5 +1,5 @@
-opencv-python
-PySceneDetect
-pytesseract
+easyocr
 moviepy
 numpy
+opencv-python
+ultralytics

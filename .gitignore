@@ -212,7 +212,11 @@ taskJsons/
 # Generated clip outputs
 clips_raw/
 clips_final/
+output_clips/
 
 # Temporary OCR or media processing files
 temp_ocr/
 temp_media/
+
+# Local virtual environments
+rf_env/

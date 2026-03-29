@@ -1,5 +1,6 @@
 import os
 import re
+from typing import Sequence
 
 def normalize_ocr_text(text: str) -> str:
     """Normalize OCR text by lowercasing, trimming, collapsing whitespace, and removing obvious non-alphanumeric noise while preserving spaces."""
@@ -18,17 +19,26 @@ def clamp_numeric_value(value: float, lower_bound: float, upper_bound: float) ->
     """Clamp a numeric value between a lower and upper bound."""
     return max(lower_bound, min(value, upper_bound))
 
-def format_timestamp_for_filename(timestamp: int) -> str:
-    """Format a timestamp in seconds for use in filenames."""
-    hours = timestamp // 3600
-    minutes = (timestamp % 3600) // 60
-    seconds = timestamp % 60
-    return f"{hours:02d}h_{minutes:02d}m_{seconds:02d}s"
+def format_timestamp_for_filename(timestamp: float) -> str:
+    """Format a timestamp in seconds for use in filenames with millisecond precision."""
+    total_milliseconds = int(round(timestamp * 1000.0))
+    hours = total_milliseconds // 3600000
+    minutes = (total_milliseconds % 3600000) // 60000
+    seconds = (total_milliseconds % 60000) // 1000
+    milliseconds = total_milliseconds % 1000
+    return f"{hours:02d}h_{minutes:02d}m_{seconds:02d}s_{milliseconds:03d}ms"
 
 def ensure_directory_exists(directory_path: str) -> None:
     """Ensure that the specified directory exists."""
     if not os.path.exists(directory_path):
         os.makedirs(directory_path)
+
+def select_cyclic_text(options: Sequence[str], index: int) -> str:
+    """Select a stable text item by index without introducing randomness."""
+    if not options:
+        return ""
+    normalized_index = index % len(options)
+    return options[normalized_index]
 
 def is_significant_text_change(old_text: str, new_text: str, threshold: float = 0.5) -> bool:
     """Determine if the change in OCR text is significant enough to count as a possible event."""
